@@ -6,31 +6,67 @@
   <title>Playtime Tracker</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
+    :root {
+      --color1: #FFFFFF;
+      --color2: #FFFFFF;
+      --color3: #AAAAAA;
+      --color4: #666666;
+      --font1: 'Segoe UI';
+      --font2: sans-serif;
+      --gradient1: linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 100%);
+      --gradient2: linear-gradient(90deg, #AAAAAA 0%, #666666 100%);
+    }
     body {
-      background-color: transparent; /* Made background transparent */
-      color: white;
-      font-family: 'Segoe UI', sans-serif;
+      background-color: transparent;
+      color: var(--color1);
+      font-family: var(--font1), var(--font2);
       margin: 0;
       padding: 0;
       text-align: center;
       overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .wrapper {
+      background-color: transparent;
+      border: none;
+      box-shadow: none;
+      border-radius: 16px;
+      padding: 20px;
+      width: 95%;
+      max-width: 450px;
     }
     .totals {
-      padding: 20px 10px 10px;
+      padding: 10px 0;
     }
     .totals h2 {
       margin: 0;
       font-size: 22px;
+      color: var(--color1);
     }
     .totals p {
       margin-top: 6px;
-      color: #ccc;
       font-size: 16px;
+      color: var(--color3);
+    }
+    .primary-gradient {
+      display: inline-block;
+      background: var(--gradient1);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .secondary-gradient {
+      display: inline-block;
+      background: var(--gradient2);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     #chart-container {
-      width: 90%;
-      max-width: 400px;
-      margin: 0 auto;
+      width: 100%;
     }
     #chart {
       width: 100%;
@@ -39,18 +75,125 @@
   </style>
 </head>
 <body>
-  <div class="totals">
-    <h2 id="chart-title">Total Time</h2>
-    <p id="total-time">Loading...</p>
+  <div class="wrapper">
+    <div class="totals">
+      <h2 id="chart-title"><span class="primary-gradient">Total Time</span></h2>
+      <p id="total-time"><span class="secondary-gradient">Loading...</span></p>
+    </div>
+    <div id="chart-container">
+      <canvas id="chart" height="180"></canvas>
+    </div>
   </div>
-  <div id="chart-container">
-    <canvas id="chart" height="180"></canvas>
-  </div>
-
   <script>
-    const csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTRqMqbCRZdfrIDgdkarWSH7iy3qhwhSCsfjAOcKVYO60m3smkMLMIT8hQWBdmrboORQJGsC3FwmVRq/pub?output=csv";
+    const genericFonts = [
+      "serif",
+      "sans-serif",
+      "monospace",
+      "cursive",
+      "fantasy",
+      "system-ui",
+      "ui-serif",
+      "ui-sans-serif",
+      "ui-monospace",
+      "ui-rounded",
+      "emoji",
+      "math",
+      "fangsong"
+    ];
 
-    let chartMode = 0; // 0 = total, 1 = monthly, 2 = weekly
+    function getHexColor(value, fallback) {
+      if (!value) return fallback;
+      value = value.trim().replace(/^#/, "");
+      if (/^[0-9a-fA-F]{3}$/.test(value)) {
+        value = value.split("").map(c => c + c).join("");
+      }
+      if (/^[0-9a-fA-F]{6}$/.test(value)) {
+        return "#" + value.toUpperCase();
+      }
+      return fallback;
+    }
+
+    function parseRawFont(value, fallback) {
+      if (!value) return fallback;
+      try {
+        value = decodeURIComponent(value.trim());
+      } catch (e) {
+        return fallback;
+      }
+      if (!value || /[;{}<>]/.test(value)) {
+        return fallback;
+      }
+      return value;
+    }
+
+    function formatCssFont(rawFont) {
+      if (genericFonts.includes(rawFont.toLowerCase())) {
+        return rawFont;
+      }
+      return '"' + rawFont.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+    }
+
+    function loadGoogleFontIfNeeded(rawFont) {
+      if (!rawFont || genericFonts.includes(rawFont.toLowerCase())) return;
+      const systemFonts = ["arial", "segoe ui", "helvetica", "times new roman", "verdana", "georgia", "courier new"];
+      if (systemFonts.includes(rawFont.toLowerCase())) return;
+
+      const fontId = "gfont-" + rawFont.toLowerCase().replace(/\s+/g, "-");
+      if (!document.getElementById(fontId)) {
+        const link = document.createElement("link");
+        link.id = fontId;
+        link.rel = "stylesheet";
+        link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(rawFont)}:wght@400;600;700&display=swap`;
+        document.head.appendChild(link);
+      }
+    }
+
+    function getURLCustomization() {
+      const parts = window.location.hash.substring(1).split("/");
+      const rawFont1 = parseRawFont(parts[4], "Segoe UI");
+      const rawFont2 = parseRawFont(parts[5], "sans-serif");
+
+      loadGoogleFontIfNeeded(rawFont1);
+      loadGoogleFontIfNeeded(rawFont2);
+
+      return {
+        color1: getHexColor(parts[0], "#FFFFFF"),
+        color2: getHexColor(parts[1], "#FFFFFF"),
+        color3: getHexColor(parts[2], "#AAAAAA"),
+        color4: getHexColor(parts[3], "#666666"),
+        font1: formatCssFont(rawFont1),
+        font2: formatCssFont(rawFont2),
+        rawFont1,
+        rawFont2
+      };
+    }
+
+    let customSettings = getURLCustomization();
+
+    function applyCustomization() {
+      customSettings = getURLCustomization();
+      const root = document.documentElement;
+      root.style.setProperty("--color1", customSettings.color1);
+      root.style.setProperty("--color2", customSettings.color2);
+      root.style.setProperty("--color3", customSettings.color3);
+      root.style.setProperty("--color4", customSettings.color4);
+      root.style.setProperty("--font1", customSettings.font1);
+      root.style.setProperty("--font2", customSettings.font2);
+      root.style.setProperty(
+        "--gradient1",
+        `linear-gradient(90deg, ${customSettings.color1} 0%, ${customSettings.color2} 100%)`
+      );
+      root.style.setProperty(
+        "--gradient2",
+        `linear-gradient(90deg, ${customSettings.color3} 0%, ${customSettings.color4} 100%)`
+      );
+    }
+
+    applyCustomization();
+
+    const csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTRqMqbCRZdfrIDgdkarWSH7iy3qhwhSCsfjAOcKVYO60m3smkMLMIT8hQWBdmrboORQJGsC3FwmVRq/pub?output=csv";
+    let cachedRows = [];
+    let chartMode = 0;
     let chart;
 
     function formatTime(mins) {
@@ -85,7 +228,8 @@
       return list;
     }
 
-    async function updateView(rows) {
+    function updateView(rows) {
+      if (!rows || rows.length === 0) return;
       const now = new Date();
       let labels = [];
       let data = [];
@@ -101,9 +245,13 @@
           }
         }
         const last7 = getLast7Days();
-        labels = last7.map(d => d.toLocaleDateString("default", { month: "short", day: "numeric" }));
+        labels = last7.map(d =>
+          d.toLocaleDateString("default", { month: "short", day: "numeric" })
+        );
         const dateMap = {};
-        last7.forEach(d => dateMap[d.toISOString().slice(0, 10)] = 0);
+        last7.forEach(d => {
+          dateMap[d.toISOString().slice(0, 10)] = 0;
+        });
         for (const row of rows) {
           const date = new Date(row[0]);
           const key = date.toISOString().slice(0, 10);
@@ -113,18 +261,19 @@
           }
         }
         data = last7.map(d => dateMap[d.toISOString().slice(0, 10)] || 0);
-        document.getElementById("chart-title").textContent = "Total Time";
-
+        document.getElementById("chart-title").innerHTML =
+          '<span class="primary-gradient">Total Time</span>';
       } else if (chartMode === 1) {
         labels = getMonthLabelsUpToCurrent();
         const monthMap = {};
-        for (let i = 0; i < labels.length; i++) monthMap[i] = 0;
+        for (let i = 0; i < labels.length; i++) {
+          monthMap[i] = 0;
+        }
         for (const row of rows) {
           const date = new Date(row[0]);
           const mins = parseInt(row[4]);
           if (!isNaN(mins) && date.getFullYear() === now.getFullYear()) {
-            const m = date.getMonth();
-            monthMap[m] += mins;
+            monthMap[date.getMonth()] += mins;
           }
         }
         data = Object.values(monthMap);
@@ -132,17 +281,25 @@
         for (const row of rows) {
           const d = new Date(row[0]);
           const mins = parseInt(row[4]);
-          if (!isNaN(mins) && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
+          if (
+            !isNaN(mins) &&
+            d.getFullYear() === now.getFullYear() &&
+            d.getMonth() === now.getMonth()
+          ) {
             totalMinutesForText += mins;
           }
         }
-        document.getElementById("chart-title").textContent = "Monthly Playtime";
-
+        document.getElementById("chart-title").innerHTML =
+          '<span class="primary-gradient">Monthly Playtime</span>';
       } else if (chartMode === 2) {
         const last7 = getLast7Days();
-        labels = last7.map(d => d.toLocaleDateString("default", { month: "short", day: "numeric" }));
+        labels = last7.map(d =>
+          d.toLocaleDateString("default", { month: "short", day: "numeric" })
+        );
         const dateMap = {};
-        last7.forEach(d => dateMap[d.toISOString().slice(0, 10)] = 0);
+        last7.forEach(d => {
+          dateMap[d.toISOString().slice(0, 10)] = 0;
+        });
         for (const row of rows) {
           const date = new Date(row[0]);
           const key = date.toISOString().slice(0, 10);
@@ -153,16 +310,25 @@
         }
         data = last7.map(d => dateMap[d.toISOString().slice(0, 10)] || 0);
         totalMinutesForText = data.reduce((a, b) => a + b, 0);
-        document.getElementById("chart-title").textContent = "Weekly Time";
+        document.getElementById("chart-title").innerHTML =
+          '<span class="primary-gradient">Weekly Time</span>';
       }
 
-      document.getElementById("total-time").textContent = formatTime(totalMinutesForText);
+      document.getElementById("total-time").innerHTML =
+        `<span class="secondary-gradient">${formatTime(totalMinutesForText)}</span>`;
 
       const ctx = document.getElementById("chart").getContext("2d");
       if (chart) chart.destroy();
+
       const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-      gradient.addColorStop(0, "rgba(255, 255, 255, 0.35)");
-      gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
+      gradient.addColorStop(0, customSettings.color1);
+      gradient.addColorStop(1, customSettings.color2);
+
+      const secondaryChartGradient = ctx.createLinearGradient(
+        0, 0, ctx.canvas.width, 0
+      );
+      secondaryChartGradient.addColorStop(0, customSettings.color3);
+      secondaryChartGradient.addColorStop(1, customSettings.color4);
 
       chart = new Chart(ctx, {
         type: "line",
@@ -171,12 +337,14 @@
           datasets: [{
             data,
             label: "Minutes Played",
-            borderColor: "white",
+            borderColor: customSettings.color1,
             backgroundColor: gradient,
             fill: true,
             tension: 0.4,
             pointRadius: 3,
-            borderWidth: 1.5,
+            pointBackgroundColor: customSettings.color1,
+            pointBorderColor: customSettings.color2,
+            borderWidth: 1.5
           }]
         },
         options: {
@@ -190,7 +358,13 @@
           },
           scales: {
             x: {
-              ticks: { color: "white", font: { size: 10 } },
+              ticks: {
+                color: secondaryChartGradient,
+                font: {
+                  size: 10,
+                  family: `${customSettings.font1}, ${customSettings.font2}`
+                }
+              },
               grid: { display: false }
             },
             y: {
@@ -203,13 +377,11 @@
       });
     }
 
-    function setupSwipe(rows) {
+    function setupSwipe() {
       let startX = 0;
-
       document.body.addEventListener("touchstart", e => {
         startX = e.touches[0].clientX;
       });
-
       document.body.addEventListener("touchend", e => {
         const deltaX = e.changedTouches[0].clientX - startX;
         if (Math.abs(deltaX) > 50) {
@@ -218,15 +390,23 @@
           } else {
             chartMode = (chartMode + 2) % 3;
           }
-          updateView(rows);
+          updateView(cachedRows);
         }
       });
     }
 
+    window.addEventListener("hashchange", () => {
+      applyCustomization();
+      updateView(cachedRows);
+    });
+
     async function init() {
-      const rows = await fetchCSV(csvUrl);
-      setupSwipe(rows);
-      updateView(rows);
+      cachedRows = await fetchCSV(csvUrl);
+      setupSwipe();
+      updateView(cachedRows);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => updateView(cachedRows));
+      }
     }
 
     init();
