@@ -113,6 +113,18 @@
       return fallback;
     }
 
+    function hexToRgba(hex, alpha) {
+      let value = hex.replace("#", "");
+      if (value.length === 3) {
+        value = value.split("").map(c => c + c).join("");
+      }
+      const num = parseInt(value, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
     function parseRawFont(value, fallback) {
       if (!value) return fallback;
       try {
@@ -321,8 +333,8 @@
       if (chart) chart.destroy();
 
       const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-      gradient.addColorStop(0, customSettings.color1);
-      gradient.addColorStop(1, customSettings.color2);
+      gradient.addColorStop(0, hexToRgba(customSettings.color1, 0.4));
+      gradient.addColorStop(1, hexToRgba(customSettings.color2, 0));
 
       const secondaryChartGradient = ctx.createLinearGradient(
         0, 0, ctx.canvas.width, 0
